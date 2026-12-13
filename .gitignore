@@ -1,0 +1,10 @@
+node_modules/
+vendor/
+test-sandbox/
+screenshots/
+tmp-transfer/
+config-backups/
+*.bak
+*.bak-*
+.env
+.env.*

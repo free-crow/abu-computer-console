@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "abu_console": {
+      "command": "node",
+      "args": [
+        "C:\\path\\to\\abu-computer-console\\server.js"
+      ]
+    }
+  }
+}
