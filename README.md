@@ -1,12 +1,20 @@
 # 阿布的电脑控制台（2.1.0）
 
-## 下载与配置
+**Windows 本机 MCP · 78 个工具 · Node.js 18+ · MIT 许可证**
 
-1. 下载仓库源码 ZIP 或克隆仓库，解压到 Windows。安装 Node.js 18 或更新版本。
-2. 在解压目录运行 `node .\server.js`。它是 stdio MCP，直接运行时会等待客户端输入；按 Ctrl+C 退出即可。
-3. 把 `mcp-config.example.json` 中的服务器条目加到支持本机 stdio 的客户端里，把示例路径换成自己的 `server.js` 绝对路径。Codex CLI 可从解压目录执行 `codex mcp add abu_console -- node "$(Resolve-Path .\server.js)"`（PowerShell）。重新打开客户端并确认出现 `abu_console`。
+让支持本机 MCP 的 AI 客户端操作 Windows：读取屏幕、控制窗口、操作文件、OCR 和录屏。不需要安装 npm 依赖。
 
-> 这是能读取屏幕、操作文件和运行命令的 Windows 自动化工具。默认使用本机 stdio，HTTP 默认关闭。只接入你信任的客户端，保留操作确认，不要将它暴露给公网或不可信的 Agent。若需要录制 MP4/GIF，请自行安装可信来源的 FFmpeg，再通过 `ABU_FFMPEG` 指定路径；此源码包不分发 FFmpeg 二进制。没有 FFmpeg 时仍可保留 PNG 帧序列。
+**[下载 v2.1.0 源码 ZIP][zip]** ｜ [按客户端配置](#3-mcp-客户端配置) ｜ [验证连接](#验证连接) ｜ [完整工具清单](#4-工具清单共-78-个)
+
+> **安全提示：** 这个工具能读取本机内容、修改文件和运行命令。只接入你信任的客户端，保留操作审批。不需要开启公网端口；HTTP 默认关闭。
+
+## 快速开始
+
+1. 安装 [Node.js](https://nodejs.org/) 18 或更新版本。在 PowerShell 运行 `node --version` 确认安装成功。
+2. [下载 ZIP][zip] 并解压到固定目录，例如 `C:\Tools\abu-computer-console`。确认该目录里有 `server.js`（不要只复制这一个文件）。
+3. 选下面对应的客户端配置。客户端会自行启动 MCP，不用开着 PowerShell，也不用执行 `npm install`。
+
+[zip]: https://github.com/free-crow/abu-computer-console/releases/download/v2.1.0/abu-computer-console-v2.1.0.zip
 
 
 一个运行在 Windows 本机的 **MCP（Model Context Protocol）stdio 服务器**。可选的 HTTP 传输默认关闭，仅用于本机回环或已确认的私网，并要求 Bearer 令牌，**不会开放未认证公网**。
@@ -19,7 +27,6 @@
 - 托盘：`tray_list` 仍只读登记项（`clickSupported=false`）。`tray_uia_list` 用 UIA 列出任务栏与 Win11 溢出中的实时按钮；`tray_invoke` / `tray_menu` 只对精确且唯一的已命名图标操作，必须 `confirm=I_CONFIRM_UI`，**不会点击未命名图标**
 - 虚拟桌面：公开 `IVirtualDesktopManager` 仍用于查询/移窗。`virtual_desktop_list` 通过官方任务视图尝试列出名称，若 UIA 未暴露节点则 `listIncomplete=true`，不编造清单。`virtual_desktop_switch` 用官方 `Win+Ctrl+Left/Right` 做相邻切换（必须 `confirm=I_CONFIRM_SWITCH`）；按名称选择仅在任务视图暴露节点时可用。不使用未公开 COM
 
-原始需求逐项对照见 `REQUIREMENTS.md`。
 
 ---
 
@@ -28,7 +35,7 @@
 | 项目 | 要求 |
 | --- | --- |
 | 操作系统 | Windows 10 / 11（本机已在 Windows 11 25H2 核实） |
-| Node.js | 已在 `node` 实测（v24），其它 18+ 版本理论上可用 |
+| Node.js | 要求 18+；发布包在 Node.js 24 上完成连接冒烟测试 |
 | PowerShell | Windows 自带的 5.1（自动调用，无需配置） |
 | 可选：OCR | 需要已安装的 Windows OCR 语言包（如 `zh-Hans-CN`）；没有则 `ocr_image` 返回明确错误 |
 | 可选：ffmpeg | 项目内 `vendor/ffmpeg/ffmpeg.exe` 或 `ABU_FFMPEG`；用于 MP4/GIF。不安装全局驱动，也不把 PNG 帧假装成视频 |
@@ -66,21 +73,65 @@ node .\server.js
 
 ## 3. MCP 客户端配置
 
-把下面这段加入客户端的 MCP 配置（`mcp-config.example.json` 已附在本目录）：
+### Codex（推荐先测试）
+
+在 PowerShell 进入包含 `server.js` 的目录，再注册：
+
+```powershell
+cd 'C:\Tools\abu-computer-console'
+codex mcp add abu_console -- node (Resolve-Path -LiteralPath '.\server.js').Path
+codex mcp get abu_console
+```
+
+如果解压到了其他地方，先改第一行。已注册过的用户不用重复添加；用 `codex mcp get abu_console` 核对路径。服务器标识请用 `abu_console`，项目名仍然叫「阿布的电脑控制台」。
+
+### Cursor、Claude、Gemini CLI、TRAE
+
+将下方 `abu_console` 条目合并到客户端已有的 `mcpServers` 对象里，**不要覆盖其他 MCP**：
+
+| 客户端 | 配置位置 |
+| --- | --- |
+| Cursor | 用户目录下的 `.cursor/mcp.json` |
+| Claude Desktop | Windows 的 `%APPDATA%\Claude\claude_desktop_config.json` |
+| Gemini CLI | 用户目录下的 `.gemini/settings.json` |
+| TRAE / TRAE SOLO | 设置 → MCP → 原始配置（JSON） |
 
 ```json
 {
   "mcpServers": {
     "abu_console": {
       "command": "node",
-      "args": ["C:\\path\\to\\abu-computer-console\\server.js"],
-      "env": { "ABU_LOG": "0" }
+      "args": ["C:\\Tools\\abu-computer-console\\server.js"]
     }
   }
 }
 ```
 
-这是本机 stdio 启动配置，不是公网服务。**把配置写进文件，并不等于已经连上本助手。** 只有在对应客户端用官方方式核实连接成功后，才算接入。在此之前不会迁移旧的 `computer_control` 条目，也不会改 Playwright / 官方 filesystem 等第三方 MCP。
+### VS Code（Copilot）
+
+在命令面板运行 **MCP: Open User Configuration**，在 `mcp.json` 的 `servers` 下合并这个条目：
+
+```json
+{
+  "servers": {
+    "abu_console": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["C:\\Tools\\abu-computer-console\\server.js"]
+    }
+  }
+}
+```
+
+两份 JSON 中的路径都是示例，换成你自己的 `server.js` 绝对路径。JSON 里的反斜杠写两次（`\\`）。如果客户端提示找不到 `node`，在 PowerShell 用 `(Get-Command node).Source` 查到完整路径，再填进 `command`。
+
+### 验证连接
+
+保存后开一个新会话；旧会话没刷新时，退出并重新打开客户端。打开客户端 MCP 工具列表，看 `abu_console` 是否已连接。也可以在会话里输入：
+
+> 请用 abu_console 的 console_capabilities 检查连接，只做只读查询。
+
+发布验证：Windows 上通过协议握手、识别到 **78 个工具**，并成功调用了 `console_capabilities`；没有逐个执行所有工具或验证所有客户端。普通网页 AI 不会读取这些本机配置；Muse、豆包网页和 ChatGPT 的 Dot 不能直接启动此 stdio 服务。
 
 支持的协议版本：`2025-06-18`、`2025-03-26`、`2024-11-05`（默认协商 `2024-11-05`）。
 实现方法：`initialize`、`notifications/initialized`、`ping`、`tools/list`、`tools/call`，以及空的 `resources/list`、`prompts/list`。
